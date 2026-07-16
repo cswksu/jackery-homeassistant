@@ -221,6 +221,12 @@ class JackeryAPI:
                 raise RuntimeError("socketry is not installed")
             client = None
             try:
+                import sys
+                udid = self._generate_udid()
+                for name, module in list(sys.modules.items()):
+                    if (name == "socketry" or name.startswith("socketry.")) and hasattr(module, "get_mac_id"):
+                        setattr(module, "get_mac_id", lambda: udid)
+
                 client = await socketry.Client.login(self.account, self.password)
                 await client.fetch_devices()
             except asyncio.CancelledError:

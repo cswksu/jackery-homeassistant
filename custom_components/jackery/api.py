@@ -129,6 +129,7 @@ class JackeryAPI:
 
             if data.get("code") == 0 and "token" in data:
                 self._token = data["token"]
+                self._login_data = data
                 _LOGGER.info("Successfully logged in and obtained token.")
                 return True
             else:
@@ -222,10 +223,36 @@ class JackeryAPI:
             client = None
             try:
                 import sys
+                import time
                 udid = self._generate_udid()
                 for name, module in list(sys.modules.items()):
                     if (name == "socketry" or name.startswith("socketry.")) and hasattr(module, "get_mac_id"):
                         setattr(module, "get_mac_id", lambda: udid)
+
+                if self._token and hasattr(self, "_login_data"):
+                    login_data = self._login_data
+                    token = self._token
+                    account = self.account
+                    password = self.password
+
+                    async def mock_http_login(email, pwd, fetch_devices=True):
+                        return {
+                            "userId": login_data["data"]["userId"],
+                            "mqttPassWord": login_data["data"]["mqttPassWord"],
+                            "token": token,
+                            "tokenExp": time.time() + 86400 * 365,
+                            "email": account,
+                            "password": password,
+                            "macId": udid,
+                            "deviceSn": "",
+                            "deviceId": "",
+                            "deviceName": "",
+                            "devices": [],
+                        }
+
+                    for name, module in list(sys.modules.items()):
+                        if (name == "socketry" or name.startswith("socketry.")) and hasattr(module, "_http_login"):
+                            setattr(module, "_http_login", mock_http_login)
 
                 client = await socketry.Client.login(self.account, self.password)
                 await client.fetch_devices()
